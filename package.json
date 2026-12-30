@@ -3,6 +3,14 @@
   "version": "0.4.0",
   "description": "DSH 插件：主任务跑着的时候插一句「现在做到哪了」。直接读主会话本轮正在写的日志，不切分支，拿到的是此刻的进度。",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GoGoZeppeli-towa/dsh-btw-nunc.git"
+  },
+  "homepage": "https://github.com/GoGoZeppeli-towa/dsh-btw-nunc#readme",
+  "bugs": {
+    "url": "https://github.com/GoGoZeppeli-towa/dsh-btw-nunc/issues"
+  },
   "type": "module",
   "main": "./index.js",
   "exports": {
