@@ -413,7 +413,7 @@ test('buildPrompt puts the question and the snapshot JSON in the user message', 
   assert.equal(prompt.user, `问题：现在做到哪了？\n\n主任务实时快照（JSON）：\n${JSON.stringify({ ...live, toolCalls: 0 })}`)
 })
 
-test('buildPrompt keeps the last 12 tools, their last 4 results, and the total call count', () => {
+test('buildPrompt keeps the last 12 tools, their last 6 results, and the total call count', () => {
   const tools = Array.from({ length: 20 }, (_, i) => ({
     callId: `c${i}`,
     name: `Tool${i}`,
@@ -427,6 +427,6 @@ test('buildPrompt keeps the last 12 tools, their last 4 results, and the total c
 
   assert.equal(snapshot.toolCalls, 20)
   assert.deepEqual(snapshot.tools.map((tool) => tool.callId), tools.slice(-12).map((tool) => tool.callId))
-  assert.deepEqual(snapshot.tools.filter((tool) => 'result' in tool).map((tool) => tool.result), ['result16', 'result17', 'result18', 'result19'])
-  assert.deepEqual(snapshot.tools.slice(0, 8).map((tool) => tool.name), tools.slice(8, 16).map((tool) => tool.name))
+  assert.deepEqual(snapshot.tools.filter((tool) => 'result' in tool).map((tool) => tool.result), ['result14', 'result15', 'result16', 'result17', 'result18', 'result19'])
+  assert.deepEqual(snapshot.tools.slice(0, 6).map((tool) => tool.name), tools.slice(8, 14).map((tool) => tool.name))
 })
