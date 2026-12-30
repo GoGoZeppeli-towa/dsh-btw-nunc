@@ -1,0 +1,46 @@
+{
+  "name": "dsh-btw-nunc",
+  "version": "0.4.0",
+  "description": "DSH 插件：主任务运行中回答「现在做到哪了」。只读主会话日志，不分支、不打断。",
+  "license": "MIT",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "client.js",
+    "locale/*.json",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.4.0-rc.2 <0.5.0-0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-auxiliary-model": ">=0.4.0-rc.2 <0.5.0-0",
+    "@deepseek-ai/schemastery": ">=3.21.0 <4.0.0-0"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check lib/live-turn.js && node --check lib/answer.js && node --check client.js",
+    "test": "node --test test/live-turn.test.mjs test/answer.test.mjs test/client.test.cjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}

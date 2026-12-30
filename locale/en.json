@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Side question (btw)",
+    "description": "Ask what the main task is doing right now without interrupting it. Type /btw in the composer, or click 旁问 at the composer's bottom-right corner to ask in a dialog. A question asked in the dialog stays out of the main task's conversation. The button can be turned off in the plugin settings without affecting /btw. A question sends one extra model request (the auxiliary model when configured); a bare /btw only reads the current progress. The main task's log is only read."
+  }
+}
