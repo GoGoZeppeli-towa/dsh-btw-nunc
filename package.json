@@ -1,7 +1,7 @@
 {
   "name": "dsh-btw-nunc",
   "version": "0.4.0",
-  "description": "DSH 插件：主任务运行中回答「现在做到哪了」。只读主会话日志，不分支、不打断。",
+  "description": "DSH 插件：主任务跑着的时候插一句「现在做到哪了」。直接读主会话本轮正在写的日志，不切分支，拿到的是此刻的进度。",
   "license": "MIT",
   "type": "module",
   "main": "./index.js",
