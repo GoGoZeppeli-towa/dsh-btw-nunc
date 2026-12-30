@@ -47,7 +47,7 @@
 
 ## 安装
 
-需要 DSH `>=0.4.0-rc.2 <0.5.0-0`。用 `plugin_manager` 的 `install_bundle` 把本目录装进当前 profile，`target` 填本目录的绝对路径。插件立刻生效，不用重启 DSH。
+需要 DSH `>=0.4.0-rc.2 <0.5.0-0`。用 `plugin_manager` 的 `install_bundle` 安装，`target` 填 npm 包名 `dsh-btw-nunc` 装的是发布版，填本目录的绝对路径装的是本地这份。插件立刻生效，不用重启 DSH。
 
 更新已装的版本要先 `remove_bundle` 再 `install_bundle`。同版本号重装不会重载。
 
