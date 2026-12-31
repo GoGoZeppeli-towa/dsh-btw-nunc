@@ -4,7 +4,15 @@ const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 
 let loaded;
-globalThis.window = { __ModuleLoader__: { load(def) { loaded = def; } } };
+const sessionStore = new Map();
+globalThis.window = {
+  __ModuleLoader__: { load(def) { loaded = def; } },
+  sessionStorage: {
+    getItem: (key) => (sessionStore.has(key) ? sessionStore.get(key) : null),
+    setItem: (key, value) => { sessionStore.set(key, String(value)); },
+    removeItem: (key) => { sessionStore.delete(key); },
+  },
+};
 require('../client.js');
 
 const windowEvents = new Map();
@@ -297,6 +305,7 @@ afterEach(() => {
     liveHarness.unmount();
     liveHarness = null;
   }
+  sessionStore.clear();
 });
 
 function openByClick(h) {
@@ -818,7 +827,23 @@ function commandNode(overrides = {}) {
   };
 }
 
-const questionLineOf = (tree) => elements(tree).find((el) => el.props.style && el.props.style.marginBottom === '4px');
+const headerOf = (tree) => elements(tree).find((el) => el.props.style && el.props.style.justifyContent === 'space-between');
+const questionOf = (tree) => {
+  const header = headerOf(tree);
+  assert.ok(header, 'question row');
+  return elements(header).find((el) => el.type === 'span' && el.props.style && el.props.style.minWidth === 0);
+};
+const foldButtonOf = (tree) => elements(tree).find((el) => el.type === 'button');
+
+function mountCard(overrides = {}, sessionId = 'session-1') {
+  return mount({
+    running: false,
+    slot: 'conversation.chat.commandview',
+    props: { node: commandNode(overrides), sessionId },
+  });
+}
+
+const ANSWER_TEXT = '主任务正在执行第 2 步。';
 
 test('apply registers one command view entry keyed btw', () => {
   const h = mount({ running: false });
@@ -836,6 +861,7 @@ test('a running command announces the waiting line only', () => {
   assert.equal(tree.props['aria-live'], 'polite');
   assert.ok(!textOf(tree).includes('主任务正在执行第 2 步。'));
   assert.ok(!textOf(tree).includes('旁问'));
+  assert.equal(foldButtonOf(tree), undefined, 'no fold control while running');
 });
 
 test('a success answer renders paragraphs, bullets and bold in full', () => {
@@ -865,12 +891,16 @@ test('a success answer renders paragraphs, bullets and bold in full', () => {
   assert.equal(card.props.style.overflowWrap, 'anywhere');
   assert.equal(card.props.style.whiteSpace, 'normal');
 
-  const question = questionLineOf(tree);
-  assert.ok(question);
-  assert.equal(textOf(question), '旁问 现在做到哪了');
-  assert.equal(question.props.style.color, 'var(--dsw-alias-label-secondary)');
-  assert.equal(question.props.style.fontSize, '12px');
-  assert.equal(question.props.style.marginBottom, '4px');
+  const header = headerOf(tree);
+  assert.ok(header);
+  assert.equal(textOf(questionOf(tree)), '旁问 现在做到哪了');
+  assert.equal(header.props.style.color, 'var(--dsw-alias-label-secondary)');
+  assert.equal(header.props.style.fontSize, '12px');
+  assert.equal(header.props.style.marginBottom, '4px');
+  assert.equal(header.props.style.display, 'flex');
+  assert.equal(header.props.style.justifyContent, 'space-between');
+  assert.equal(header.props.style.alignItems, 'flex-start');
+  assert.equal(header.props.style.gap, '8px');
 
   assert.equal(elements(tree).filter((el) => el.type === 'p').length, 2, 'two paragraphs');
   const items = elements(tree).filter((el) => el.type === 'li');
@@ -881,16 +911,25 @@ test('a success answer renders paragraphs, bullets and bold in full', () => {
   assert.equal(textOf(strong[0]), '日志');
   assert.equal(elements(tree).filter((el) => el.type === 'br').length, 1, 'single newline becomes br');
   assert.equal(elements(tree).some((el) => el.type === 'pre'), false, 'no pre');
-  assert.equal(
-    elements(tree).some((el) => el.type === 'button' || el.type === 'details' || el.type === 'summary'),
-    false,
-    'no expand or collapse control'
-  );
+  const fold = foldButtonOf(tree);
+  assert.equal(elements(tree).filter((el) => el.type === 'button').length, 1, 'one fold control');
+  assert.equal(textOf(fold), '收起');
+  assert.equal(fold.props.type, 'button');
+  assert.equal(fold.props['aria-expanded'], true);
+  assert.equal(fold.props.style.color, 'var(--dsw-alias-label-secondary)');
+  assert.equal(fold.props.style.fontSize, '12px');
+  assert.equal(fold.props.style.fontFamily, 'inherit');
+  assert.equal(fold.props.style.flexShrink, 0);
+  assert.equal(fold.props.style.background, 'none');
+  assert.equal(fold.props.style.border, 'none');
+  assert.equal(fold.props.style.padding, 0);
+  assert.equal(fold.props.style.cursor, 'pointer');
+  assert.equal(elements(tree).some((el) => el.type === 'details' || el.type === 'summary'), false);
   assert.ok(!elements(tree).some((el) => el.props.style && el.props.style.color === 'var(--dsw-alias-state-error-primary)'));
 
   const full = textOf(tree);
   for (const piece of ['先看结论：第 2 步正在跑。', '它还在核对输入。', '已完成 日志 收集', '正在补客户端测试']) {
-    assert.ok(full.includes(piece), 'visible without expanding: ' + piece);
+    assert.ok(full.includes(piece), 'visible by default: ' + piece);
   }
 });
 
@@ -900,7 +939,7 @@ test('a bare /btw falls back to 进度 for null and empty args', () => {
     const tree = Card({
       node: commandNode({ args, outcome: { kind: 'success', text: '还在跑。' } }),
     });
-    assert.equal(textOf(questionLineOf(tree)), '旁问 进度', JSON.stringify(args));
+    assert.equal(textOf(questionOf(tree)), '旁问 进度', JSON.stringify(args));
   }
 });
 
@@ -913,7 +952,7 @@ test('an error outcome renders its text with the error color', () => {
   assert.ok(answer);
   assert.equal(answer.props.style.color, 'var(--dsw-alias-state-error-primary)');
   assert.ok(textOf(tree).includes('旁问失败：模型超时'));
-  assert.equal(questionLineOf(tree).props.style.color, 'var(--dsw-alias-label-secondary)');
+  assert.equal(headerOf(tree).props.style.color, 'var(--dsw-alias-label-secondary)');
 });
 
 test('missing or non-string answer text shows the placeholder without throwing', () => {
@@ -933,9 +972,80 @@ test('missing or non-string answer text shows the placeholder without throwing',
   }
   let tree;
   assert.doesNotThrow(() => { tree = Card({ node: { outcome: { kind: 'success', text: '在跑' } } }); });
-  assert.equal(textOf(questionLineOf(tree)), '旁问 进度', 'missing args falls back');
+  assert.equal(textOf(questionOf(tree)), '旁问 进度', 'missing args falls back');
   assert.doesNotThrow(() => Card({ node: {} }));
   assert.ok(textOf(Card({ node: {} })).includes('（没有内容）'));
   assert.doesNotThrow(() => Card({ node: null }));
   assert.doesNotThrow(() => Card({}));
+});
+
+test('the fold button hides the answer, keeps the question row, and unfolds again', () => {
+  const h = mountCard();
+  assert.ok(textOf(h.tree).includes(ANSWER_TEXT));
+  assert.equal(textOf(foldButtonOf(h.tree)), '收起');
+
+  foldButtonOf(h.tree).props.onClick();
+  h.flush();
+  assert.ok(!textOf(h.tree).includes(ANSWER_TEXT), 'folded card hides the answer');
+  assert.equal(textOf(questionOf(h.tree)), '旁问 现在做到哪了');
+  assert.equal(textOf(foldButtonOf(h.tree)), '展开');
+  assert.equal(foldButtonOf(h.tree).props['aria-expanded'], false);
+  assert.equal(elements(h.tree).filter((el) => el.type === 'p').length, 0, 'no answer paragraphs');
+  assert.equal(headerOf(h.tree).props.style.marginBottom, 0);
+  assert.equal(sessionStore.get('dsh-btw-nunc:folded:session-1:command-1'), '1');
+
+  foldButtonOf(h.tree).props.onClick();
+  h.flush();
+  assert.ok(textOf(h.tree).includes(ANSWER_TEXT), 'unfolding restores the answer');
+  assert.equal(textOf(foldButtonOf(h.tree)), '收起');
+  assert.equal(foldButtonOf(h.tree).props['aria-expanded'], true);
+  assert.equal(sessionStore.has('dsh-btw-nunc:folded:session-1:command-1'), false, 'unfolding clears the stored fold');
+});
+
+test('the fold survives a remount of the same card and is scoped to its session', () => {
+  let h = mountCard();
+  foldButtonOf(h.tree).props.onClick();
+  h.flush();
+  h.unmount();
+
+  h = mountCard();
+  assert.ok(!textOf(h.tree).includes(ANSWER_TEXT), 'remounted card comes back folded');
+  assert.equal(textOf(foldButtonOf(h.tree)), '展开');
+
+  h = mountCard({}, 'session-2');
+  assert.ok(textOf(h.tree).includes(ANSWER_TEXT), 'another session starts unfolded');
+
+  h = mountCard({ commandId: 'command-2' });
+  assert.ok(textOf(h.tree).includes(ANSWER_TEXT), 'another card starts unfolded');
+
+  h = mount({ running: false, slot: 'conversation.chat.commandview', props: { node: commandNode() } });
+  foldButtonOf(h.tree).props.onClick();
+  h.flush();
+  assert.equal(sessionStore.get('dsh-btw-nunc:folded:command-1'), '1', 'a card without a session id keys on the command alone');
+});
+
+test('a card without a command id or a usable sessionStorage still folds while mounted', () => {
+  let h = mountCard({ commandId: undefined });
+  foldButtonOf(h.tree).props.onClick();
+  h.flush();
+  assert.ok(!textOf(h.tree).includes(ANSWER_TEXT));
+  assert.equal(sessionStore.size, 0, 'nothing is stored without a command id');
+
+  const real = window.sessionStorage;
+  for (const broken of [undefined, {
+    getItem() { throw new Error('denied'); },
+    setItem() { throw new Error('denied'); },
+    removeItem() { throw new Error('denied'); },
+  }]) {
+    window.sessionStorage = broken;
+    try {
+      h = mountCard();
+      assert.equal(textOf(foldButtonOf(h.tree)), '收起');
+      foldButtonOf(h.tree).props.onClick();
+      h.flush();
+      assert.ok(!textOf(h.tree).includes(ANSWER_TEXT));
+    } finally {
+      window.sessionStorage = real;
+    }
+  }
 });

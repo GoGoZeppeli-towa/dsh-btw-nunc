@@ -39,6 +39,9 @@ window.__ModuleLoader__.load({
     const SETTING_LOADING_TEXT = '正在读取设置…';
     const COMMAND_VIEW_FALLBACK_QUESTION = '进度';
     const COMMAND_VIEW_EMPTY_TEXT = '（没有内容）';
+    const FOLD_LABEL = '收起';
+    const UNFOLD_LABEL = '展开';
+    const FOLD_STORAGE_PREFIX = 'dsh-btw-nunc:folded:';
 
     const triggerStyle = {
       height: '22px',
@@ -176,10 +179,28 @@ window.__ModuleLoader__.load({
       whiteSpace: 'normal',
     };
 
-    const commandQuestionStyle = {
+    const commandHeaderStyle = {
+      display: 'flex',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: '8px',
+      marginBottom: '4px',
       color: 'var(--dsw-alias-label-secondary)',
       fontSize: '12px',
-      marginBottom: '4px',
+    };
+
+    const commandHeaderFoldedStyle = {
+      ...commandHeaderStyle,
+      marginBottom: 0,
+    };
+
+    const commandQuestionStyle = {
+      minWidth: 0,
+    };
+
+    const foldButtonStyle = {
+      ...collapseButtonStyle,
+      flexShrink: 0,
     };
 
     const commandQuestionLabelStyle = {
@@ -613,9 +634,47 @@ window.__ModuleLoader__.load({
           return h('p', { key: blockKey, style: commandParagraphStyle }, children);
         }
 
-        function BtwCommandCard({ node }) {
+        /**
+         * The storage key for one card's fold state, or null when the card has
+         * no id to key on. The fold is kept in the tab's sessionStorage so a
+         * card the Host remounts (session switch, hot reload) comes back folded.
+         */
+        function foldKeyOf(sessionId, node) {
+          const commandId = typeof node.commandId === 'string' ? node.commandId : '';
+          if (commandId === '') return null;
+          return FOLD_STORAGE_PREFIX + (typeof sessionId === 'string' ? sessionId + ':' : '') + commandId;
+        }
+
+        function readFolded(key) {
+          if (key === null) return false;
+          try {
+            return window.sessionStorage.getItem(key) === '1';
+          } catch {
+            return false;
+          }
+        }
+
+        function writeFolded(key, folded) {
+          if (key === null) return;
+          try {
+            if (folded) window.sessionStorage.setItem(key, '1');
+            else window.sessionStorage.removeItem(key);
+          } catch {
+            // Without storage the fold lasts only while the card stays mounted.
+          }
+        }
+
+        function BtwCommandCard({ node, sessionId }) {
           const data = node && typeof node === 'object' ? node : {};
           const outcome = data.outcome;
+          const foldKey = foldKeyOf(sessionId, data);
+          const [folded, setFolded] = React.useState(() => readFolded(foldKey));
+
+          function toggleFold() {
+            const next = !folded;
+            writeFolded(foldKey, next);
+            setFolded(next);
+          }
 
           if (outcome === null) {
             return h(
@@ -646,12 +705,21 @@ window.__ModuleLoader__.load({
             { role: 'group', 'aria-label': BTW_LABEL, 'aria-live': 'polite', style: commandCardStyle },
             h(
               'div',
-              { style: commandQuestionStyle },
-              h('span', { style: commandQuestionLabelStyle }, BTW_LABEL),
-              ' ',
-              question
+              { style: folded ? commandHeaderFoldedStyle : commandHeaderStyle },
+              h(
+                'span',
+                { style: commandQuestionStyle },
+                h('span', { style: commandQuestionLabelStyle }, BTW_LABEL),
+                ' ',
+                question
+              ),
+              h(
+                'button',
+                { type: 'button', style: foldButtonStyle, 'aria-expanded': !folded, onClick: toggleFold },
+                folded ? UNFOLD_LABEL : FOLD_LABEL
+              )
             ),
-            h(
+            folded ? null : h(
               'div',
               { style: { ...commandAnswerStyle, ...(error ? commandAnswerErrorStyle : null) } },
               blocks.map((block, index) => commandParagraph(block, 'p-' + index))
